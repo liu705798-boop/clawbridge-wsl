@@ -1,0 +1,10 @@
+<Window x:Class="ClawBridge.ShowKeyWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="API Key" Width="640" Height="263" MinWidth="540" WindowStartupLocation="CenterOwner" ResizeMode="CanResize" Background="#F7F8FA" FontFamily="Microsoft YaHei UI">
+ <Grid Margin="20">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <TextBlock x:Name="keyTitle" Grid.Row="0" FontSize="17" FontWeight="SemiBold"/>
+  <TextBlock Text="WSL 文件里的 API Key，仅供本机查看。" Grid.Row="1" Foreground="#747A84" Margin="0,5,0,12"/>
+  <TextBox x:Name="keyValue" Grid.Row="2" FontFamily="Consolas" FontSize="13" IsReadOnly="True" IsUndoEnabled="False" TextWrapping="Wrap" MaxHeight="85" VerticalScrollBarVisibility="Auto" Background="White" BorderBrush="#DDE1E8" Padding="9"/>
+  <TextBlock Grid.Row="3" Text="15 秒后或切换到其他窗口时自动关闭。" Foreground="#747A84" Margin="0,12,0,0"/>
+ </Grid>
+</Window>

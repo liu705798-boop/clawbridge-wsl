@@ -1,0 +1,12 @@
+# Build outputs
+bin/
+obj/
+dist/
+*.pdb
+*.user
+*.suo
+
+# Local credentials and configuration
+*.db
+openclaw.json
+settings-v2.json
