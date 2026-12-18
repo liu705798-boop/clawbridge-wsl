@@ -4,7 +4,9 @@
 
 ## 获取程序
 
-打开本仓库的 **Releases** 页面，下载最新版本中的 `龙虾适配-2.0-Windows-x64.zip`，解压后运行程序目录中的 EXE。首次运行前请确认你信任该程序及其来源。
+[下载龙虾适配 2.0 Windows x64 便携版](https://github.com/liu705798-boop/clawbridge-wsl/releases/download/v2.0.0/ClawBridge-2.0-Windows-x64.zip) · [查看发布说明和校验值](https://github.com/liu705798-boop/clawbridge-wsl/releases/tag/v2.0.0)
+
+解压 `ClawBridge-2.0-Windows-x64.zip`，双击 `龙虾适配 2.0.exe`。首次使用时请在「环境设置」核对 WSL 发行版、Linux 用户和配置路径，再进入「供应商同步」预览导入。
 
 ## 主要功能
 
@@ -49,4 +51,3 @@ API Key 会被写入所选 WSL 的 OpenClaw 配置。请只选择你信任的 WS
 ## 许可证
 
 此仓库暂未附带开源许可证。源码的使用、修改和再发布权限以仓库所有者之后添加的许可证为准。
-
