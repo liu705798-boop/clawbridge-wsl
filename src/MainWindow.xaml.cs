@@ -50,7 +50,7 @@ namespace ClawBridge {
    import.Visibility=page==0?Visibility.Visible:Visibility.Collapsed;
    settingsPage.Visibility=saveButton.Visibility=scanButton.Visibility=page==3?Visibility.Visible:Visibility.Collapsed;
    refresh.Visibility=page<2?Visibility.Visible:Visibility.Collapsed;
-   undo.Visibility=page==1 && CanWrite && !String.IsNullOrEmpty(state.undo)?Visibility.Visible:Visibility.Collapsed;
+   addProvider.Visibility=page==1?Visibility.Visible:Visibility.Collapsed;
    pageTitle.Text=page==0?"供应商同步":page==1?"WSL 配置":page==3?"环境设置":"关于";
    pageSubtitle.Text=page==3?"选定目标后验证并保存，仅在当前 Windows 用户下生效":page==2?"龙虾适配  ·  本地配置管理":active==null?"请先在环境设置中选择实例":(page==0?"CC Switch   →   ":"当前实例    ")+active.Label;
   }
@@ -59,8 +59,9 @@ namespace ClawBridge {
   void AboutClick(object sender,RoutedEventArgs e){ShowPage(2);}
   async void RefreshClick(object sender,RoutedEventArgs e){await Reload();}
   void Busy(bool busy) {
-   saveButton.IsEnabled=scanButton.IsEnabled=pages.IsEnabled=refresh.IsEnabled=undo.IsEnabled=!busy;
+   saveButton.IsEnabled=scanButton.IsEnabled=pages.IsEnabled=refresh.IsEnabled=addProvider.IsEnabled=!busy;
    import.IsEnabled=!busy && CanWrite && sources.Count>0;
+   addProvider.IsEnabled=!busy && CanWrite && state!=null;
    progress.Visibility=busy?Visibility.Visible:Visibility.Collapsed;
   }
   async Task Reload() {
@@ -77,13 +78,15 @@ namespace ClawBridge {
     conn.Text=state==null?"WSL 未连接":"WSL 已连接";
     signal.Fill=state==null?Amber:Green;
     clawPath.Text=state==null?"请在「环境设置」检查发行版、用户和 Linux 配置路径。":state.config;
+    if(state!=null)state.ccDefaultModel=await Task.Run(()=>SwitchDb.DefaultModel());
     clawDefault.Text=defaultText.Text=state==null?"WSL 未连接":String.IsNullOrEmpty(state.defaultModel)?"未设置默认模型":"默认模型  "+state.defaultModel;
     defaultText.ToolTip=defaultText.Text;
     dbReport.Text=dbError??("已读取 "+sources.Count+" 家 OpenClaw 供应商"+(automatic?"    ·    自动查找":"    ·    手动指定"));
     activeName.Text=active==null?"未选择实例":active.Label;
     activeName.ToolTip=active==null?"":active.config;
-    aboutVersion.Text="龙虾适配  2.0.0    ·    "+activeName.Text+"\n数据源    "+SwitchDb.FileName+"\n备份目录    "+(state==null?"未连接":state.archive);
+    aboutVersion.Text="龙虾适配  2.1.0    ·    "+activeName.Text+"\n数据源    "+SwitchDb.FileName+"\n备份目录    "+(state==null?"未连接":state.archive);
     if(state!=null && !CanWrite)clawPath.Text+="\n"+state.blocked;
+    if(state!=null)PopulateDefaultModels();
     if(state==null && active!=null)settingsNote.Text=wslError;
     if(state!=null && !CanWrite)settingsNote.Text=state.blocked;
     overview.Text=dbError??wslError??(state==null?null:state.blocked==""?null:state.blocked)??String.Format("CC Switch  {0} 家供应商     →     WSL  {1} 家供应商 · {2} 个模型",sources.Count,state.rows.Length,state.rows.Sum(p=>p.models.Length));
@@ -97,6 +100,12 @@ namespace ClawBridge {
    } catch(Exception ex) {overview.Text=Problem.Explain(ex);}
    finally {ShowPage(current);Busy(false);}
   }
+  void PopulateDefaultModels() {
+   var values=state.rows.SelectMany(p=>p.models.Select(m=>p.id+"/"+m.id)).Distinct().ToList();
+   defaultModelBox.ItemsSource=values;
+   defaultModelBox.SelectedItem=state.defaultModel;
+   defaultModelHint.Text=String.IsNullOrEmpty(state.ccDefaultModel)?"CC Switch 没有读取到默认模型。":"CC Switch 默认模型    "+state.ccDefaultModel;
+  }
   bool IsDefault(Provider p) {return state!=null && (state.defaultModel??"").StartsWith(p.id+"/",StringComparison.Ordinal);}
   Border Card(Provider p,bool isWsl) {
    bool active=isWsl && IsDefault(p);
@@ -108,13 +117,20 @@ namespace ClawBridge {
    var header=new DockPanel();
    Button button;
    if(isWsl) {
-    button=ActionButton("查看 Key",(s,e)=>Reveal(p));
-    button.IsEnabled=p.hasKey && !String.IsNullOrEmpty(p.tag);
+    var actions=new StackPanel {Orientation=Orientation.Horizontal};
+    var edit=ActionButton("编辑",(s,e)=>EditProvider(p));
+    var remove=ActionButton("删除",(s,e)=>DeleteProvider(p));
+    var reveal=ActionButton("查看 Key",(s,e)=>Reveal(p));
+    edit.Margin=new Thickness(0,0,6,0);remove.Margin=new Thickness(0,0,6,0);
+    edit.IsEnabled=remove.IsEnabled=CanWrite;
+    reveal.IsEnabled=p.hasKey && !String.IsNullOrEmpty(p.tag);
+    actions.Children.Add(edit);actions.Children.Add(remove);actions.Children.Add(reveal);
+    DockPanel.SetDock(actions,Dock.Right);header.Children.Add(actions);
    } else {
     button=ActionButton(plan!=null&&plan.Ready?"预览导入":"查看差异",(s,e)=>OpenImport(p.id));
     button.IsEnabled=CanWrite;
+    DockPanel.SetDock(button,Dock.Right);header.Children.Add(button);
    }
-   DockPanel.SetDock(button,Dock.Right);header.Children.Add(button);
    var name=new WrapPanel();
    var title=Label(p.Title,16,true);title.Margin=new Thickness(0,0,11,4);name.Children.Add(title);
    if(active)name.Children.Add(Chip("默认",Blue,"#E2EDFF"));
@@ -161,15 +177,44 @@ namespace ClawBridge {
    } catch(Exception ex) {MessageBox.Show(this,Problem.Explain(ex),"导入预览",MessageBoxButton.OK,MessageBoxImage.Warning);}
   }
   void ImportClick(object sender,RoutedEventArgs e){OpenImport(null);}
-  async void UndoClick(object sender,RoutedEventArgs e) {
-   if(!CanWrite || String.IsNullOrEmpty(state.undo))return;
-   if(MessageBox.Show(this,"实例    "+active.Label+"\n"+state.config+"\n\n将完整恢复上次导入前的配置，该次新增的供应商或模型会被移除。恢复前会再次备份当前文件。\n\n确认撤销上一次导入吗？","撤销导入",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-   Busy(true); writing=true;
+  void AddProviderClick(object sender,RoutedEventArgs e) { EditProvider(null); }
+  async void EditProvider(Provider existing) {
+   if(!CanWrite || state==null)return;
+   var win=new ProviderEditWindow(existing){Owner=this};
+   win.ShowDialog();
+   if(!win.Attempted)return;
+   Busy(true);writing=true;
    try {
-    await Task.Run(()=>Gateway.Restore(state));
-    MessageBox.Show(this,"已恢复导入前的配置，OpenClaw 校验通过。","撤销完成");
-   } catch(Exception ex) {MessageBox.Show(this,Problem.Explain(ex),"撤销失败",MessageBoxButton.OK,MessageBoxImage.Warning);}
+    await Task.Run(()=>Gateway.SaveProvider(state,win.Draft,existing==null));
+    MessageBox.Show(this,existing==null?"已新增供应商，OpenClaw 配置校验通过。":"供应商已更新，OpenClaw 配置校验通过。","保存完成",MessageBoxButton.OK,MessageBoxImage.Information);
+   } catch(Exception ex) {MessageBox.Show(this,Problem.Explain(ex),"保存供应商失败",MessageBoxButton.OK,MessageBoxImage.Warning);}
    finally {writing=false;}
+   await Reload();
+  }
+  async void DeleteProvider(Provider provider) {
+   if(!CanWrite || state==null)return;
+   if(MessageBox.Show(this,"将删除 WSL 供应商\n\n"+provider.Title+"\n"+provider.id+"\n\nAPI Key、接口地址和模型都会从 OpenClaw 配置中移除。删除前会自动备份并校验。","删除供应商",MessageBoxButton.OKCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
+   Busy(true);writing=true;
+   try {await Task.Run(()=>Gateway.DeleteProvider(state,provider.id));MessageBox.Show(this,"供应商已删除，OpenClaw 配置校验通过。","删除完成",MessageBoxButton.OK,MessageBoxImage.Information);}
+   catch(Exception ex) {MessageBox.Show(this,Problem.Explain(ex),"删除供应商失败",MessageBoxButton.OK,MessageBoxImage.Warning);}
+   finally {writing=false;}
+   await Reload();
+  }
+  async void CopyDefaultClick(object sender,RoutedEventArgs e) {
+   if(state==null || String.IsNullOrEmpty(state.ccDefaultModel)) {MessageBox.Show(this,"没有从 CC Switch 读取到默认模型。","设置默认模型",MessageBoxButton.OK,MessageBoxImage.Information);return;}
+   if(defaultModelBox.Items.Cast<object>().All(x=>(string)x!=state.ccDefaultModel)) {MessageBox.Show(this,"CC Switch 的默认模型尚未导入 WSL，无法直接设置。请先导入对应供应商和模型。","设置默认模型",MessageBoxButton.OK,MessageBoxImage.Information);return;}
+   defaultModelBox.SelectedItem=state.ccDefaultModel;
+   await SetDefaultModel();
+  }
+  async void SetDefaultClick(object sender,RoutedEventArgs e) {await SetDefaultModel();}
+  async Task SetDefaultModel() {
+   string model=defaultModelBox.SelectedItem as string;
+   if(String.IsNullOrEmpty(model) || model==state.defaultModel)return;
+   if(MessageBox.Show(this,"将默认模型设置为\n\n"+model+"\n\n当前默认模型    "+(String.IsNullOrEmpty(state.defaultModel)?"未设置":state.defaultModel)+"\n\n不会修改供应商、API Key 或其他模型。","设置默认模型",MessageBoxButton.OKCancel,MessageBoxImage.Information,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
+   Busy(true);writing=true;
+   try {await Task.Run(()=>Gateway.SetDefault(state,model));MessageBox.Show(this,"默认模型已更新，OpenClaw 校验通过。","设置完成",MessageBoxButton.OK,MessageBoxImage.Information);}
+   catch(Exception ex){MessageBox.Show(this,Problem.Explain(ex),"设置失败",MessageBoxButton.OK,MessageBoxImage.Warning);}
+   finally{writing=false;}
    await Reload();
   }
  }

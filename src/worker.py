@@ -95,7 +95,7 @@ def summary(cfg, rev, salt):
         key = p.get('apiKey')
         models = [{'id': x['id'], 'name': x.get('name') or x['id']}
                   for x in p.get('models', []) if isinstance(x, dict) and x.get('id')]
-        rows.append(dict(id=ident, baseUrl=public_url(p.get('baseUrl', '')), api=p.get('api', ''),
+        rows.append(dict(id=ident, name=p.get('name', ''), baseUrl=public_url(p.get('baseUrl', '')), api=p.get('api', ''),
                          models=models, hasKey=bool(key),
                          tag=digest((salt + key).encode()) if literal(key) else '',
                          profile=any(x.startswith(ident + ':') for x in profiles),
@@ -144,7 +144,8 @@ def merge(cfg, req):
         require(req['create'] and name.startswith('ccswitch-'), 'conflict')
         require(not any(x.startswith(name + ':') for x in cfg.get('auth', {}).get('profiles', {})), 'conflict')
         providers[name] = incoming
-        return len(incoming['models'])
+        return dict(count=len(incoming['models']), target=name, created=True,
+                    models=incoming['models'])
     old = providers[name]
     require(not req['create'] and old['baseUrl'].rstrip('/') == incoming['baseUrl'].rstrip('/')
             and old.get('api') == incoming['api'] and old.get('apiKey') == incoming['apiKey']
@@ -152,7 +153,7 @@ def merge(cfg, req):
     known = {m['id'] for m in old.get('models', [])}
     extra = [m for m in incoming['models'] if m['id'] not in known]
     old.setdefault('models', []).extend(extra)
-    return len(extra)
+    return dict(count=len(extra), target=name, created=False, models=extra)
 
 
 def expand_linux(value, home):
@@ -286,7 +287,8 @@ def write_checked(before, after, action):
         validate(candidate)
         require(candidate.read_bytes() == after, 'invalid')
         require(CONFIG.read_bytes() == before, 'changed')
-        filename = '%s-%d-%s-%s.json' % (action, time.time_ns(), digest(before), digest(after))
+        now = time.time_ns()
+        filename = '%s-%d-%s-%s.json' % (action, now, digest(before), digest(after))
         backup = ARCHIVE / filename
         with os.fdopen(os.open(backup, os.O_EXCL | os.O_CREAT | os.O_WRONLY, 0o600), 'wb') as f:
             f.write(before)
@@ -304,6 +306,92 @@ def write_checked(before, after, action):
             raise Problem('rolled_back') from None
         require(CONFIG.read_bytes() == after, 'check_manually')
         return filename
+
+
+def set_default_value(cfg, model):
+    require(isinstance(model, str) and re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,100}/[^/\s]+', model), 'default_model')
+    provider, model_id = model.split('/', 1)
+    require(any(isinstance(x, dict) and x.get('id') == model_id for x in catalog(cfg).get(provider, {}).get('models', [])), 'default_model')
+    agents = cfg.setdefault('agents', {})
+    defaults = agents.setdefault('defaults', {})
+    old = defaults.get('model')
+    previous = default_model(cfg)
+    if isinstance(old, dict):
+        old['primary'] = model
+    else:
+        defaults['model'] = {'primary': model}
+    return previous
+
+
+def provider_models(value, old=None):
+    require(isinstance(value, list) and value, 'provider_invalid')
+    old_by_id = {m.get('id'): m for m in (old or [])
+                 if isinstance(m, dict) and isinstance(m.get('id'), str)}
+    result = []
+    seen = set()
+    for item in value:
+        mid = item.get('id') if isinstance(item, dict) else item
+        require(isinstance(mid, str) and mid.strip() == mid and mid and
+                '\n' not in mid and '\r' not in mid and '\x00' not in mid and mid not in seen,
+                'provider_invalid')
+        seen.add(mid)
+        previous = old_by_id.get(mid)
+        result.append(dict(previous) if previous else {'id': mid, 'name': mid})
+    return result
+
+
+def save_provider_value(cfg, request):
+    draft = request.get('provider') or {}
+    require(isinstance(draft, dict), 'provider_invalid')
+    ident = draft.get('id', '')
+    require(isinstance(ident, str) and re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,100}', ident), 'provider_invalid')
+    providers = cfg.setdefault('models', {}).setdefault('providers', {})
+    create = bool(request.get('create'))
+    old = providers.get(ident)
+    if create:
+        require(old is None, 'provider_exists')
+        old = None
+    else:
+        require(isinstance(old, dict), 'provider_missing')
+    url = public_url(draft.get('baseUrl', ''))
+    require(url and not any(c.isspace() for c in url) and '\\' not in url, 'provider_invalid')
+    parts = urllib.parse.urlsplit(url)
+    require(parts.scheme == 'https' or parts.hostname in ('127.0.0.1', 'localhost', '::1'), 'provider_invalid')
+    api = draft.get('api', '')
+    require(isinstance(api, str) and api.strip() == api and api, 'provider_invalid')
+    keep = bool(draft.get('keepKey'))
+    key = old.get('apiKey') if keep and old is not None else draft.get('apiKey', '')
+    if keep and old is not None:
+        require(isinstance(key, str) and key, 'provider_invalid')
+    else:
+        require(literal(key), 'provider_invalid')
+    headers = {}
+    ua = draft.get('ua', '')
+    require(isinstance(ua, str) and '\n' not in ua and '\r' not in ua, 'provider_invalid')
+    if ua:
+        headers['User-Agent'] = ua
+    models = provider_models(draft.get('models'), old.get('models', []) if old else None)
+    updated = {'baseUrl': url, 'api': api, 'apiKey': key, 'models': models}
+    display_name = draft.get('name', '')
+    require(isinstance(display_name, str) and '\n' not in display_name and '\r' not in display_name, 'provider_invalid')
+    if display_name:
+        updated['name'] = display_name
+    if headers:
+        updated['headers'] = headers
+    if old and set(old.get('headers') or {}) - {'User-Agent'}:
+        require(False, 'unsupported')
+    providers[ident] = updated
+    return dict(id=ident, created=create, count=len(models))
+
+
+def delete_provider_value(cfg, target):
+    require(isinstance(target, str) and target, 'provider_missing')
+    providers = catalog(cfg)
+    require(target in providers, 'provider_missing')
+    current = default_model(cfg)
+    require(not current.startswith(target + '/'), 'provider_default')
+    del providers[target]
+    return target
 
 
 def handle(req):
@@ -327,18 +415,34 @@ def handle(req):
         require(digest(restored) == backup.name.split('-')[2], 'backup')
         parse(restored)
         return dict(backup=write_checked(raw, restored, 'restore'))
+    if op == 'set_default':
+        model = req.get('model', '')
+        previous = default_model(cfg)
+        require(previous != model, 'same')
+        set_default_value(cfg, model)
+        new = (json.dumps(cfg, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode()
+        return dict(model=model, previous=previous,
+                    backup=write_checked(raw, new, 'default'))
+    if op == 'save_provider':
+        detail = save_provider_value(cfg, req)
+        new = (json.dumps(cfg, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode()
+        return dict(detail=detail, backup=write_checked(raw, new, 'provider'))
+    if op == 'delete_provider':
+        target = delete_provider_value(cfg, req.get('target', ''))
+        new = (json.dumps(cfg, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode()
+        return dict(target=target, backup=write_checked(raw, new, 'delete'))
     require(op == 'add')
-    count = merge(cfg, req)
-    if count == 0:
+    detail = merge(cfg, req)
+    if detail['count'] == 0:
         return dict(count=0, backup='')
     new = (json.dumps(cfg, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode()
-    return dict(count=count, backup=write_checked(raw, new, 'import'))
+    return dict(count=detail['count'], backup=write_checked(raw, new, 'import'))
 
 
 def run(req):
     import fcntl
     os.umask(0o077)
-    if req['op'] in ('add', 'undo'):
+    if req['op'] in ('add', 'undo', 'set_default', 'save_provider', 'delete_provider'):
         require(CLI, 'cli_path')
         require(CONFIG.is_file() and not CONFIG.is_symlink() and not CONFIG.parent.is_symlink(), 'missing')
         for path in (CONFIG, CONFIG.parent):

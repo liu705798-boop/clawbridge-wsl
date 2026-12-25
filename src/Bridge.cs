@@ -31,11 +31,17 @@ namespace ClawBridge {
     }
     public class Reply {
         public string error, revision, defaultModel, undo, config, archive, backup, key;
+        public string ccDefaultModel;
         public int count;
         public Provider[] rows;
         public string[] reserved, users, configs, clis;
         public string user, home, python, blocked;
         internal Instance location;
+    }
+    public class ProviderDraft {
+        public string id, name, baseUrl, api, apiKey, ua;
+        public string[] models;
+        public bool keepKey;
     }
     class Json {
         public static string Encode(object value) { return new JavaScriptSerializer().Serialize(value); }
@@ -107,6 +113,24 @@ namespace ClawBridge {
                 output.Add(p);
             });
             return output;
+        }
+        public static string DefaultModel() {
+            string result="";
+            IntPtr db=IntPtr.Zero, st=IntPtr.Zero;
+            try {
+                if (!Databases.Local(FileName) || !File.Exists(FileName)) return "";
+                if (sqlite3_open_v2(Utf(FileName), out db, 1, IntPtr.Zero)!=0) return "";
+                const string sql="SELECT value FROM settings WHERE key='common_config_openclaw' LIMIT 1";
+                if (sqlite3_prepare_v2(db,Utf(sql),-1,out st,IntPtr.Zero)!=0) return "";
+                if (sqlite3_step(st)==100) {
+                    var map=Json.Decode<Map>(Text(st,0));
+                    var defaults=map.ContainsKey("agents")?map["agents"] as Map:null;
+                    var inner=defaults!=null && defaults.ContainsKey("defaults")?defaults["defaults"] as Map:null;
+                    var model=inner!=null && inner.ContainsKey("model")?inner["model"] as Map:null;
+                    result=model==null?"":Json.Get(model,"primary");
+                }
+            } catch {} finally { if(st!=IntPtr.Zero)sqlite3_finalize(st); if(db!=IntPtr.Zero)sqlite3_close(db); }
+            return result;
         }
         public static Map Source(Provider p, string salt, string[] ids) {
             Map source=null;
@@ -189,6 +213,11 @@ namespace ClawBridge {
             {"backup","备份不可用，已取消操作。"},
             {"check_manually","配置在写入期间发生变化，请刷新并检查 WSL 中的实际内容。"},
             {"rolled_back","写入后的校验未通过，已恢复原文件。"}
+            ,{"default_model","请选择 WSL 中已存在的供应商和模型。"}
+            ,{"provider_exists","供应商 ID 已存在，请换一个 ID。"}
+            ,{"provider_missing","未找到要修改或删除的供应商，请刷新后重试。"}
+            ,{"provider_default","该供应商正在被默认模型使用，请先切换默认模型再删除。"}
+            ,{"provider_invalid","供应商 ID、接口地址、API 类型、Key 或模型列表不符合要求。"}
         };
         static Reply Call(Instance instance, object request, bool probe=false) {
             if(instance==null)throw new Problem("请在「环境设置」选择一个 WSL 实例。");
@@ -255,8 +284,16 @@ namespace ClawBridge {
         public static Reply Add(Plan plan, string[] ids, Reply target, string salt) {
             if(!plan.Ready || ids.Length==0 || ids.Any(id=>!plan.Extra.Any(x=>x.id==id))) throw new Problem("请选择待添加的模型。");
             var source=SwitchDb.Source(plan.From,salt,ids);
-            return Call(target.location,new{op="add",sourceId=plan.From.id,target=plan.Target,revision=target.revision,create=plan.Create,source});
+            return Call(target.location,new{op="add",sourceId=plan.From.id,sourceTitle=plan.From.Title,target=plan.Target,revision=target.revision,create=plan.Create,source});
         }
-        public static Reply Restore(Reply state) { return Call(state.location,new{op="undo",revision=state.revision,undo=state.undo}); }
+        public static Reply SetDefault(Reply state, string model) {
+            return Call(state.location,new{op="set_default",revision=state.revision,model});
+        }
+        public static Reply SaveProvider(Reply state, ProviderDraft provider, bool create) {
+            return Call(state.location,new{op="save_provider",revision=state.revision,create,provider});
+        }
+        public static Reply DeleteProvider(Reply state, string id) {
+            return Call(state.location,new{op="delete_provider",revision=state.revision,target=id});
+        }
     }
 }

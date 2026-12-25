@@ -1,12 +1,12 @@
-# 龙虾适配 2.0
+# 龙虾适配 2.1
 
-龙虾适配用于将 Windows 版 CC Switch 中保存的 OpenClaw 供应商配置，按需导入 WSL 中的 OpenClaw。它可以查看目标配置、比较供应商和模型、备份变更，并撤销上次导入。
+龙虾适配用于将 Windows 版 CC Switch 中保存的 OpenClaw 供应商配置，按需导入 WSL 中的 OpenClaw。它可以查看目标配置、比较供应商和模型，也可以直接管理 WSL 中的供应商。
 
 ## 获取程序
 
-[下载龙虾适配 2.0 Windows x64 便携版](https://github.com/liu705798-boop/clawbridge-wsl/releases/download/v2.0.0/ClawBridge-2.0-Windows-x64.zip) · [查看发布说明和校验值](https://github.com/liu705798-boop/clawbridge-wsl/releases/tag/v2.0.0)
+[下载龙虾适配 2.1 Windows x64 便携版](https://github.com/liu705798-boop/clawbridge-wsl/releases/download/v2.1.0/ClawBridge-2.1-Windows-x64.zip) · [查看发布说明和校验值](https://github.com/liu705798-boop/clawbridge-wsl/releases/tag/v2.1.0)
 
-解压 `ClawBridge-2.0-Windows-x64.zip`，双击 `龙虾适配 2.0.exe`。首次使用时请在「环境设置」核对 WSL 发行版、Linux 用户和配置路径，再进入「供应商同步」预览导入。
+解压 `ClawBridge-2.1-Windows-x64.zip`，双击 `龙虾适配 2.1.exe`。首次使用时请在「环境设置」核对 WSL 发行版、Linux 用户和配置路径，再进入「供应商同步」或「WSL 配置」。
 
 ## 主要功能
 
@@ -14,8 +14,10 @@
 - 读取 CC Switch 的 OpenClaw 供应商记录
 - 预览并选择要导入的供应商和模型
 - 默认隐藏 API Key，支持临时查看
-- 写入前备份，检测重复模型，并支持撤销上次导入
-- 不自动切换默认模型，不调用外部模型接口
+- 在 WSL 配置页直接新增、编辑和删除供应商
+- 可修改 API Key、Base URL、API 类型、User-Agent 和模型列表
+- 可从 CC Switch 复制默认模型，也可在软件中手动设置默认模型
+- 写入前备份，写入前后运行 OpenClaw 校验
 
 ## 运行要求
 

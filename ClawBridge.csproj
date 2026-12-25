@@ -2,7 +2,7 @@
  <PropertyGroup>
   <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
   <Platform Condition=" '$(Platform)' == '' ">x64</Platform>
-  <OutputType>WinExe</OutputType><RootNamespace>ClawBridge</RootNamespace><AssemblyName>龙虾适配 2.0</AssemblyName>
+  <OutputType>WinExe</OutputType><RootNamespace>ClawBridge</RootNamespace><AssemblyName>龙虾适配 2.1</AssemblyName>
   <TargetFrameworkVersion>v4.8</TargetFrameworkVersion><LangVersion>5</LangVersion><CodePage>65001</CodePage>
   <FrameworkPathOverride>$(MSBuildToolsPath)</FrameworkPathOverride>
   <TargetFrameworkRootPath>$(MSBuildToolsPath)\</TargetFrameworkRootPath>
@@ -19,6 +19,7 @@
   <Page Include="src\MainWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
   <Page Include="src\ImportWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
   <Page Include="src\ShowKeyWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+  <Page Include="src\ProviderEditWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
   <Resource Include="src\claw.ico"/>
   <EmbeddedResource Include="src\worker.py"><LogicalName>worker.py</LogicalName></EmbeddedResource>
   <Compile Include="src\Bridge.cs"/><Compile Include="src\Environment.cs"/><Compile Include="src\Settings.cs"/><Compile Include="src\Program.cs"/>
@@ -26,6 +27,7 @@
   <Compile Include="src\MainWindow.xaml.cs"><DependentUpon>MainWindow.xaml</DependentUpon></Compile>
   <Compile Include="src\ImportWindow.xaml.cs"><DependentUpon>ImportWindow.xaml</DependentUpon></Compile>
   <Compile Include="src\ShowKeyWindow.xaml.cs"><DependentUpon>ShowKeyWindow.xaml</DependentUpon></Compile>
+  <Compile Include="src\ProviderEditWindow.xaml.cs"><DependentUpon>ProviderEditWindow.xaml</DependentUpon></Compile>
   <None Include="src\test_worker.py"/><None Include="src\icon.py"/>
  </ItemGroup>
  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>

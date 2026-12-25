@@ -151,6 +151,45 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(w.Problem,'changed'):
             w.handle(dict(op='undo', revision=s['revision'],undo=s['undo']))
 
+    def provider_request(self, create=False, ident='edited'):
+        state = self.snapshot()
+        return dict(op='save_provider', revision=state['revision'], create=create,
+                    provider=dict(id=ident, baseUrl='https://edited.example/v1', api='openai-responses',
+                                  apiKey='new-value', keepKey=False, ua='bridge-test',
+                                  models=['m1', 'm2']))
+
+    def test_edit_provider_and_keep_key(self):
+        self.add()
+        request = self.provider_request()
+        request['provider']['id'] = 'ccswitch-abc'
+        request['provider']['keepKey'] = True
+        request['provider']['apiKey'] = None
+        result = w.handle(request)
+        self.assertEqual(result['detail']['id'], 'ccswitch-abc')
+        cfg = w.parse(self.path.read_bytes())
+        provider = cfg['models']['providers']['ccswitch-abc']
+        self.assertEqual(provider['apiKey'], 'test-value')
+        self.assertEqual(provider['baseUrl'], 'https://edited.example/v1')
+        self.assertEqual([m['id'] for m in provider['models']], ['m1', 'm2'])
+
+    def test_create_duplicate_and_delete_default_guard(self):
+        result = w.handle(self.provider_request(create=True))
+        self.assertTrue(result['detail']['created'])
+        with self.assertRaisesRegex(w.Problem, 'provider_exists'):
+            w.handle(self.provider_request(create=True))
+        state = self.snapshot()
+        cfg = w.parse(self.path.read_bytes())
+        cfg['agents']['defaults']['model'] = 'edited/m1'
+        self.path.write_bytes((__import__('json').dumps(cfg) + '\n').encode())
+        state = self.snapshot()
+        with self.assertRaisesRegex(w.Problem, 'provider_default'):
+            w.handle(dict(op='delete_provider', revision=state['revision'], target='edited'))
+        cfg['agents']['defaults']['model'] = ''
+        self.path.write_bytes((__import__('json').dumps(cfg) + '\n').encode())
+        state = self.snapshot()
+        w.handle(dict(op='delete_provider', revision=state['revision'], target='edited'))
+        self.assertNotIn('edited', w.parse(self.path.read_bytes())['models']['providers'])
+
 
 if __name__ == '__main__':
     unittest.main()

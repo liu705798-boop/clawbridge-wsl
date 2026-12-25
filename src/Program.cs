@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
 using System.Windows;
-[assembly:System.Reflection.AssemblyVersion("2.0.0.0")]
-[assembly:System.Reflection.AssemblyFileVersion("2.0.0.0")]
+[assembly:System.Reflection.AssemblyVersion("2.1.0.0")]
+[assembly:System.Reflection.AssemblyFileVersion("2.1.0.0")]
 [assembly:System.Reflection.AssemblyProduct("龙虾适配")]
 namespace ClawBridge {
  static class Program {

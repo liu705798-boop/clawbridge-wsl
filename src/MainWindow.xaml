@@ -1,5 +1,5 @@
 <Window x:Class="ClawBridge.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="龙虾适配 2.0" Width="1080" Height="795" MinWidth="880" MinHeight="550" WindowStartupLocation="CenterScreen" Background="White" FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="#222833" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ Title="龙虾适配 2.1" Width="1080" Height="795" MinWidth="880" MinHeight="550" WindowStartupLocation="CenterScreen" Background="White" FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="#222833" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <Window.Resources>
   <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="14,11"/><Setter Property="Margin" Value="0,2"/></Style>
   <Style x:Key="Tiny" TargetType="TextBlock"><Setter Property="Foreground" Value="#6B7280"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
@@ -31,9 +31,9 @@
     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
      <Button x:Name="refresh" Click="RefreshClick" Padding="12,8"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" Margin="0,0,7,0" VerticalAlignment="Center"/><TextBlock Text="刷新"/></StackPanel></Button>
      <Button x:Name="import" Margin="9,0,0,0" Content="＋  从 CC Switch 导入" Style="{StaticResource OrangeButton}" Click="ImportClick" Padding="14,8"/>
+     <Button x:Name="addProvider" Margin="9,0,0,0" Content="＋  新增供应商" Style="{StaticResource OrangeButton}" Click="AddProviderClick" Padding="14,8"/>
      <Button x:Name="scanButton" Margin="0,0,9,0" Content="重新扫描" Click="RescanClick" Visibility="Collapsed"/>
      <Button x:Name="saveButton" Content="验证并应用" Style="{StaticResource OrangeButton}" Click="SaveClick" Visibility="Collapsed"/>
-     <Button x:Name="undo" Margin="9,0,0,0" Content="撤销上次导入" Click="UndoClick" Padding="14,8" Visibility="Collapsed"/>
     </StackPanel>
     <StackPanel Margin="0,0,10,0"><TextBlock x:Name="pageTitle" FontSize="22" FontWeight="Bold"/><TextBlock x:Name="pageSubtitle" Style="{StaticResource Tiny}" Margin="0,5,0,0"/></StackPanel>
    </DockPanel>
@@ -52,7 +52,16 @@
     <Grid x:Name="clawPage" Visibility="Collapsed">
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
      <Border Grid.Row="0" Background="#F6F8FC" CornerRadius="8" Padding="14,12" Margin="0,0,0,16">
-      <StackPanel><TextBlock x:Name="clawDefault" Foreground="#315FB0" TextWrapping="Wrap"/><TextBlock x:Name="clawPath" Style="{StaticResource Tiny}" Margin="0,5,0,0"/></StackPanel>
+      <StackPanel>
+       <TextBlock x:Name="clawDefault" Foreground="#315FB0" TextWrapping="Wrap"/><TextBlock x:Name="clawPath" Style="{StaticResource Tiny}" Margin="0,5,0,0"/>
+       <WrapPanel Margin="0,12,0,0" VerticalAlignment="Center">
+        <TextBlock Text="设置默认模型" Foreground="#596477" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <ComboBox x:Name="defaultModelBox" Width="280" MinHeight="31" Padding="7,4" IsTextSearchEnabled="False"/>
+        <Button Content="设置" Margin="8,0,0,0" Padding="12,6" Click="SetDefaultClick"/>
+        <Button Content="从 CC Switch 复制" Margin="8,0,0,0" Padding="12,6" Click="CopyDefaultClick"/>
+       </WrapPanel>
+       <TextBlock x:Name="defaultModelHint" Style="{StaticResource Tiny}" Margin="0,7,0,0"/>
+      </StackPanel>
      </Border>
      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="clawList"/></ScrollViewer>
     </Grid>
@@ -102,7 +111,7 @@
         <TextBlock Text="首次使用请在「环境设置」核对目标实例。在 CC Switch 的 OpenClaw 页面保存供应商，回到这里刷新，然后预览并选择要导入的模型。每次只导入一家，已有模型和默认模型保持原样。" TextWrapping="Wrap" LineHeight="23" Margin="0,9,0,0"/>
         <TextBlock Text="相同地址使用不同 Key 时，工具会新建独立供应商。工具只读取 CC Switch 数据库，不调用外部模型服务。" TextWrapping="Wrap" LineHeight="23" Margin="0,8,0,0"/>
         <TextBlock Text="「WSL 配置」显示 openclaw.json 中保存的 Key，另设的认证配置可能优先生效。密钥仅在你点开后短暂显示，请避开录屏和屏幕共享。" TextWrapping="Wrap" LineHeight="23" Margin="0,8,0,0"/>
-        <TextBlock Text="写入前后均会运行 OpenClaw 校验。只要配置未被其他程序改动，就可以在「WSL 配置」撤销上次导入。备份含密钥，请妥善保管。" TextWrapping="Wrap" LineHeight="23" Margin="0,8,0,0"/>
+        <TextBlock Text="写入前后均会运行 OpenClaw 校验。你可以在「WSL 配置」直接新增、编辑或删除供应商，也可以选择当前默认模型。备份含密钥，请妥善保管。" TextWrapping="Wrap" LineHeight="23" Margin="0,8,0,0"/>
         <TextBlock x:Name="aboutVersion" Style="{StaticResource Tiny}" Margin="0,22,0,0" LineHeight="22"/>
        </StackPanel>
       </Border>

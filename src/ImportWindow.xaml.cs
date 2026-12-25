@@ -74,7 +74,7 @@ namespace ClawBridge {
    bool success=false;
    try {
     var result=await Task.Run(()=>Gateway.Add(plan,ids,state,salt));
-    MessageBox.Show(this,result.count==0?"已存在，没有改动配置。":String.Format("已新增 {0} 个模型，OpenClaw 配置校验通过。\n\n默认模型保持不变。可在「WSL 配置」撤销本次导入。",result.count),"导入完成",MessageBoxButton.OK,MessageBoxImage.Information);
+    MessageBox.Show(this,result.count==0?"已存在，没有改动配置。":String.Format("已新增 {0} 个模型，OpenClaw 配置校验通过。\n\n默认模型保持不变。之后可在「WSL 配置」继续编辑供应商。",result.count),"导入完成",MessageBoxButton.OK,MessageBoxImage.Information);
     success=true;
    } catch(Exception ex) {MessageBox.Show(this,Problem.Explain(ex),"未完成导入",MessageBoxButton.OK,MessageBoxImage.Error);}
    finally {writing=false;DialogResult=success;}
